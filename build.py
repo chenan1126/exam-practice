@@ -1,6 +1,7 @@
 """從 vault 的考古題 md 產生刷題網站的 data.js 與圖片。
 
 用法：python3 -I build.py   （在任何目錄都可以）
+單元依「主要概念」（標籤第一個概念）分配；沒被任何單元列到的概念會進該科的「其他」。
 """
 import os, re, json, glob, shutil
 
@@ -8,34 +9,126 @@ VAULT = "/Users/chenan/Documents/chenan_vault"
 ROOT = os.path.join(VAULT, "40 Sources", "資工所考古題")
 OUT = os.path.dirname(os.path.abspath(__file__))
 TAG = re.compile(r"^🏷️ (?:Q(\S+) )?\[概念:: ([^\]]*)\](.*)$")
-
-SUBJECTS = {("中央", "軟體"), ("交大", "軟體"), ("清大", "計算機科學")}
-MOCKS = [("中央", 112), ("交大", 113), ("中央", 113), ("清大", 108),
-         ("中央", 114), ("交大", 114), ("中央", 115), ("交大", 115), ("清大", 109)]
-MOCK_SET = set(MOCKS)
-
-UNITS = [
-    ("U1", "線性結構", ["expression-conversion", "stack", "queue", "linked-list",
-                      "array-matrix-storage", "pointer-memory", "c-programming"]),
-    ("U2", "Hashing", ["hashing"]),
-    ("U3", "樹、BST、Heap", ["tree-traversal", "binary-tree-properties", "bst", "heap",
-                          "advanced-heap", "heapsort"]),
-    ("U4", "平衡樹", ["avl-tree", "red-black-tree", "b-tree"]),
-    ("U5", "Sorting", ["sorting-comparison", "quicksort", "mergesort", "linear-time-sort",
-                       "selection-median", "lower-bound", "searching"]),
-    ("U6", "複雜度與遞迴", ["asymptotic-notation", "recurrence-solving", "master-theorem",
-                        "recursion", "divide-and-conquer"]),
-    ("U7", "圖", ["graph-representation", "bfs-dfs", "topological-sort",
-                 "graph-connectivity", "aoe-critical-path"]),
-    ("U8", "最短路徑", ["shortest-path"]),
-    ("U9", "MST＋Greedy", ["mst", "greedy", "huffman-coding"]),
-    ("U10", "Max flow", ["network-flow"]),
-    ("U11", "DP", ["dynamic-programming"]),
-    ("U12", "NP＋進階", ["np-completeness", "reduction", "approximation-algorithm",
-                       "backtracking-branch-bound", "amortized-analysis", "union-find",
-                       "algorithm-design", "string-matching"]),
-]
 SCHOOL_ORDER = {"中央": 0, "交大": 1, "清大": 2}
+
+# 每一科：使用哪些考卷資料夾、模考、單元（分組標題, [(單元 id, 名稱, [概念…])]）
+SECTIONS = [
+    dict(id="sw", name="軟體", folders=[("中央", "軟體"), ("交大", "軟體"), ("清大", "計算機科學")],
+         mocks=[("中央", 112), ("交大", 113), ("中央", 113), ("清大", 108),
+                ("中央", 114), ("交大", 114), ("中央", 115), ("交大", 115), ("清大", 109)],
+         groups=[("資料結構＋演算法", [
+             ("U1", "線性結構", ["expression-conversion", "stack", "queue", "linked-list",
+                               "array-matrix-storage", "pointer-memory", "c-programming", "sparse-matrix"]),
+             ("U2", "Hashing", ["hashing"]),
+             ("U3", "樹、BST、Heap", ["tree-traversal", "binary-tree-properties", "bst", "heap",
+                                   "advanced-heap", "heapsort"]),
+             ("U4", "平衡樹", ["avl-tree", "red-black-tree", "b-tree"]),
+             ("U5", "Sorting", ["sorting-comparison", "quicksort", "mergesort", "linear-time-sort",
+                                "selection-median", "lower-bound", "searching"]),
+             ("U6", "複雜度與遞迴", ["asymptotic-notation", "recurrence-solving", "master-theorem",
+                                 "recursion", "divide-and-conquer"]),
+             ("U7", "圖", ["graph-representation", "bfs-dfs", "topological-sort",
+                          "graph-connectivity", "aoe-critical-path"]),
+             ("U8", "最短路徑", ["shortest-path"]),
+             ("U9", "MST＋Greedy", ["mst", "greedy", "huffman-coding"]),
+             ("U10", "Max flow", ["network-flow"]),
+             ("U11", "DP", ["dynamic-programming"]),
+             ("U12", "NP＋進階", ["np-completeness", "reduction", "approximation-algorithm",
+                                "backtracking-branch-bound", "amortized-analysis", "union-find",
+                                "algorithm-design", "string-matching", "randomized-algorithm",
+                                "matching", "computability"]),
+         ])],
+         # 清大計算機科學含離散，離散題放到數學科，這裡只收上面列到的概念
+         strict=True),
+    dict(id="math", name="數學", folders=[("中央", "數學"), ("交大", "數學"), ("清大", "計算機科學")],
+         mocks=[("中央", 113), ("交大", 114), ("中央", 114), ("中央", 115), ("交大", 115)],
+         exclude=[("清大", 108), ("清大", 109)],
+         groups=[
+             ("線性代數", [
+                 ("LA1", "線性方程組與矩陣", ["linear-system-gauss", "matrix-operations", "matrix-inverse",
+                                        "elementary-matrix", "lu-decomposition"]),
+                 ("LA2", "行列式", ["determinant"]),
+                 ("LA3", "向量空間", ["vector-space", "subspace", "linear-independence", "basis-dimension",
+                                  "rank-nullity", "four-fundamental-subspaces"]),
+                 ("LA4", "線性變換", ["linear-transformation", "change-of-basis", "similar-matrix"]),
+                 ("LA5", "內積與正交", ["inner-product", "orthogonality-projection", "gram-schmidt-qr",
+                                   "least-squares", "orthogonal-matrix"]),
+                 ("LA6", "特徵值與對角化", ["eigenvalue", "diagonalization", "cayley-hamilton",
+                                      "matrix-power-function"]),
+                 ("LA7", "對稱、正定、SVD", ["symmetric-matrix", "positive-definite", "quadratic-form", "svd",
+                                       "hermitian-unitary", "numerical-methods"]),
+             ]),
+             ("離散數學", [
+                 ("DM1", "邏輯與證明", ["propositional-logic", "predicate-logic", "proof-methods", "induction"]),
+                 ("DM2", "集合、函數、關係", ["set-theory", "function", "cardinality", "relation-properties",
+                                        "equivalence-relation", "partial-order"]),
+                 ("DM3", "計數與機率", ["counting", "pigeonhole", "inclusion-exclusion", "probability",
+                                   "random-variable"]),
+                 ("DM4", "遞迴關係與生成函數", ["recurrence-relation", "generating-function"]),
+                 ("DM5", "數論與代數", ["number-theory", "modular-arithmetic", "algebraic-structure",
+                                   "cryptography", "boolean-algebra-kmap", "automata-language"]),
+                 ("DM6", "圖論與樹", ["graph-basics", "isomorphism", "euler-hamilton", "planar-graph",
+                                  "graph-coloring", "tree-theory", "matching"]),
+             ]),
+         ],
+         strict=True),
+    dict(id="hw", name="硬體", folders=[("中央", "硬體"), ("交大", "硬體"), ("清大", "計算機系統")],
+         mocks=[("中央", 113), ("交大", 114), ("清大", 108), ("中央", 114), ("中央", 115), ("交大", 115)],
+         groups=[
+             ("計算機組織", [
+                 ("CO1", "效能", ["performance-cpi", "amdahl", "power-energy", "computer-abstraction",
+                                "roofline-model", "dependability-availability"]),
+                 ("CO2", "ISA 與 MIPS", ["mips-assembly", "instruction-encoding", "isa-design", "addressing-mode",
+                                       "risc-cisc", "procedure-call-stack", "endian", "compiler",
+                                       "programming-language"]),
+                 ("CO3", "數字表示與算術", ["integer-representation", "ieee754", "alu-design",
+                                     "multiplication-division", "adder-cla", "digital-logic-circuit",
+                                     "boolean-algebra-kmap"]),
+                 ("CO4", "Datapath 與控制", ["datapath-single-multi", "control-signals", "exception-handling"]),
+                 ("CO5", "Pipeline 與 hazard", ["pipeline-basics", "data-hazard-forwarding", "load-use-stall",
+                                             "control-hazard", "branch-prediction", "structural-hazard",
+                                             "loop-unrolling"]),
+                 ("CO6", "ILP 與平行", ["ilp-multiple-issue", "register-renaming", "dynamic-scheduling",
+                                     "parallel-multicore", "gpu-simd", "hardware-multithreading",
+                                     "interconnect-network", "cache-coherence", "ai-accelerator"]),
+                 ("CO7", "Cache 與記憶體", ["cache-mapping-bits", "cache-amat", "cache-miss-types",
+                                        "cache-simulation", "multilevel-cache", "cache-write-policy",
+                                        "memory-hierarchy", "memory-locality", "memory-technology",
+                                        "memory-interleaving", "tlb-cache-interaction"]),
+                 ("CO8", "I/O 與儲存", ["dma", "io-polling-interrupt", "raid", "ecc-hamming",
+                                     "disk-access-time", "ssd", "io-bus", "graphics-frame-buffer"]),
+             ]),
+             ("作業系統", [
+                 ("OS1", "OS 結構與保護", ["os-structure", "dual-mode", "system-call", "interrupt-trap",
+                                      "privileged-instruction", "microkernel", "mechanism-policy", "boot",
+                                      "virtualization", "container", "linux-x86-practice",
+                                      "multiprogramming", "security-attack", "buffer-overflow",
+                                      "least-privilege", "network-protocol", "ip-addressing", "socket"]),
+                 ("OS2", "Process 與 Thread", ["process-state", "context-switch-pcb", "fork-exec",
+                                             "thread-model", "thread-shared-resources", "ipc", "pipe",
+                                             "message-passing", "implicit-threading",
+                                             "thread-scheduling-scope", "memory-layout"]),
+                 ("OS3", "CPU 排班", ["cpu-scheduling", "round-robin", "sjf-srtf", "priority-scheduling",
+                                    "multilevel-queue", "multiprocessor-scheduling", "scheduling-starvation",
+                                    "real-time", "priority-inversion"]),
+                 ("OS4", "同步", ["semaphore", "critical-section", "spinlock", "race-condition", "monitor",
+                                "atomic-instruction", "producer-consumer", "readers-writers",
+                                "dining-philosophers", "transaction-atomicity"]),
+                 ("OS5", "Deadlock", ["deadlock-handling", "deadlock-conditions", "bankers-algorithm",
+                                    "resource-allocation-graph"]),
+                 ("OS6", "記憶體管理", ["paging", "page-table-structure", "page-table-size", "page-table-bits",
+                                   "tlb-eat", "segmentation", "fragmentation", "contiguous-allocation",
+                                   "address-binding", "dynamic-loading-linking", "kernel-memory-allocation",
+                                   "page-size"]),
+                 ("OS7", "虛擬記憶體", ["virtual-memory", "page-replacement", "demand-paging", "page-fault",
+                                   "thrashing-working-set", "copy-on-write", "mmap"]),
+                 ("OS8", "檔案系統與 I/O", ["file-system-ops", "file-allocation", "directory-link",
+                                       "inode-max-file-size", "vfs-page-cache", "file-system-layout",
+                                       "disk-scheduling", "io-subsystem", "blocking-io"]),
+             ]),
+         ],
+         strict=False),
+]
 
 
 def scan_file(path):
@@ -50,13 +143,11 @@ def scan_file(path):
             if lines[i].strip() == "---":
                 start = i + 1
                 break
-    # 跳過標題行
     while start < len(lines) and (not lines[start].strip() or lines[start].startswith("# ")):
         start += 1
     out, prev_end, i = [], start, 0
     while i < len(lines):
-        m = TAG.match(lines[i])
-        if not m:
+        if not TAG.match(lines[i]):
             i += 1
             continue
         group, j = [], i
@@ -87,61 +178,76 @@ def fix_images(body, school, subject):
         src = os.path.join(ROOT, school, subject, name)
         if not os.path.exists(src):
             return m.group(0)
-        dst_dir = os.path.join(OUT, "img")
-        os.makedirs(dst_dir, exist_ok=True)
-        shutil.copy2(src, os.path.join(dst_dir, name))
+        shutil.copy2(src, os.path.join(OUT, "img", name))
         return f"![](img/{name})"
     body = re.sub(r"!\[[^\]]*\]\(([^)]+)\)", rep, body)
-    body = re.sub(r"!\[\[([^\]]+)\]\]", rep, body)
-    return body
+    return re.sub(r"!\[\[([^\]]+)\]\]", rep, body)
 
 
 def main():
+    folders = {f for s in SECTIONS for f in s["folders"]}
     qs = []
     for path in sorted(glob.glob(os.path.join(ROOT, "*", "*", "*.md"))):
         if "考點分析" in path:
             continue
         parts = os.path.relpath(path, ROOT).split(os.sep)
-        if (parts[0], parts[1]) not in SUBJECTS:
-            continue
-        qs.extend(scan_file(path))
+        if (parts[0], parts[1]) in folders:
+            qs.extend(scan_file(path))
     if os.path.isdir(os.path.join(OUT, "img")):
         shutil.rmtree(os.path.join(OUT, "img"))
+    os.makedirs(os.path.join(OUT, "img"))
     last = {}
     for q in qs:
-        q["prev"] = last.get(q["file"], "")
-        last[q["file"]] = f"{q['file']}:{q['line']}"
-    for k, q in enumerate(qs):
         q["id"] = f"{q['file']}:{q['line']}"
+        q["prev"] = last.get(q["file"], "")
+        last[q["file"]] = q["id"]
         q["body"] = fix_images(q["body"], q["school"], q["subject"])
         q["label"] = f"{q['school']}{q['year']} Q{q['q']}"
 
-    units = []
-    for uid, name, concepts in UNITS:
-        items = [q for q in qs if q["concepts"][0] in concepts
-                 and (q["school"], q["year"]) not in MOCK_SET]
-        items.sort(key=lambda q: (SCHOOL_ORDER[q["school"]],
-                                  0 if (q["school"] == "中央" and (q["key"] or q["repeat"])) else 1,
-                                  q["year"], q["line"]))
-        units.append(dict(id=uid, name=name, kind="unit", qids=[q["id"] for q in items]))
-    for school, year in MOCKS:
-        items = [q for q in qs if q["school"] == school and q["year"] == year]
-        items.sort(key=lambda q: q["line"])
-        units.append(dict(id=f"M-{school}{year}", name=f"模考 {school} {year}", kind="mock",
-                          qids=[q["id"] for q in items]))
+    sort_key = lambda q: (SCHOOL_ORDER[q["school"]], 0 if (q["school"] == "中央" and (q["key"] or q["repeat"])) else 1,
+                          q["year"], q["line"])
+    sections = []
+    for s in SECTIONS:
+        pool = [q for q in qs if (q["school"], q["subject"]) in s["folders"]]
+        hold = set(s["mocks"]) | set(s.get("exclude", []))
+        listed = {c for _, units in s["groups"] for _, _, cs in units for c in cs}
+        groups = []
+        for gname, units in s["groups"]:
+            us = []
+            for uid, name, cs in units:
+                items = sorted([q for q in pool if q["concepts"][0] in cs
+                                and (q["school"], q["year"]) not in hold], key=sort_key)
+                us.append(dict(id=uid, name=name, kind="unit", qids=[q["id"] for q in items]))
+            groups.append(dict(name=gname, units=us))
+        # 清大計算機科學同時含離散與演算法，各自只收列到的概念
+        other = sorted([q for q in pool if q["concepts"][0] not in listed and q["subject"] != "計算機科學"
+                        and (q["school"], q["year"]) not in hold], key=sort_key)
+        if True:
+            if other:
+                groups[-1]["units"].append(dict(id=f"{s['id']}-other", name="其他", kind="unit",
+                                                qids=[q["id"] for q in other]))
+        mocks = []
+        for school, year in s["mocks"]:
+            items = sorted([q for q in pool if q["school"] == school and q["year"] == year],
+                           key=lambda q: q["line"])
+            mocks.append(dict(id=f"M-{s['id']}-{school}{year}", name=f"模考 {s['name']} {school} {year}",
+                              kind="mock", qids=[q["id"] for q in items]))
+        groups.append(dict(name="模考（整份計時）", units=mocks))
+        sections.append(dict(id=s["id"], name=s["name"], groups=groups))
 
-    used = {i for u in units for i in u["qids"]}
-    data = dict(questions={q["id"]: {k: q[k] for k in
-                                     ("label", "school", "year", "q", "file", "line", "concepts",
-                                      "key", "repeat", "body", "prev")}
-                           for q in qs if q["id"] in used or any(q["id"] == p.get("prev") for p in qs if p["id"] in used)},
-                units=units)
+    used = {i for s in sections for g in s["groups"] for u in g["units"] for i in u["qids"]}
+    used |= {qq["prev"] for qq in qs if qq["id"] in used and qq["prev"]}
+    data = dict(questions={q["id"]: {k: q[k] for k in ("label", "school", "year", "q", "concepts",
+                                                       "key", "repeat", "body", "prev")}
+                           for q in qs if q["id"] in used},
+                sections=sections)
     with open(os.path.join(OUT, "data.js"), "w", encoding="utf-8") as f:
         f.write("window.DATA = ")
         json.dump(data, f, ensure_ascii=False)
         f.write(";\n")
-    for u in units:
-        print(u["id"], u["name"], len(u["qids"]))
+    for s in sections:
+        for g in s["groups"]:
+            print(s["name"], g["name"], " ".join(f"{u['id']}:{len(u['qids'])}" for u in g["units"]))
 
 
 if __name__ == "__main__":
