@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>軟體刷題</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="data.js"></script>
+<style>
+  :root { --bg:#fafaf7; --fg:#1d1d1b; --mut:#6b6b66; --card:#fff; --line:#e4e2dc; --acc:#2f6fdb; --star:#d98b00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161615; --fg:#e8e6e1; --mut:#9a978f; --card:#1f1f1d; --line:#33322f; --acc:#6ea0ff; --star:#f0b13c; }
+    img { filter: invert(.9) hue-rotate(180deg); }
+  }
+  * { box-sizing: border-box; }
+  html, body { overflow-x:hidden; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 14px; display:flex; gap:10px; align-items:center; }
+  header h1 { font-size:17px; margin:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  main { max-width:760px; margin:0 auto; padding:12px 14px 120px; }
+  a { color:var(--acc); }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:8px; padding:7px 12px; }
+  button.pri { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .week { margin:18px 0 6px; font-weight:600; color:var(--mut); font-size:14px; }
+  .unit { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:var(--card); border:1px solid var(--line); border-radius:10px; margin:6px 0; text-decoration:none; color:var(--fg); }
+  .unit small { color:var(--mut); }
+  .q { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:14px 0; }
+  .qh { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-weight:600; margin-bottom:6px; }
+  .badge { font-size:12px; font-weight:500; border-radius:6px; padding:1px 7px; border:1px solid var(--line); color:var(--mut); }
+  .badge.star { color:var(--star); border-color:var(--star); }
+  .body { overflow-x:auto; overflow-wrap:anywhere; min-width:0; }
+  .q { min-width:0; overflow:hidden; }
+  .katex-display { overflow-x:auto; overflow-y:hidden; }
+  .body .katex { white-space:normal; }
+  .body img { max-width:100%; height:auto; }
+  .body pre { overflow-x:auto; background:rgba(127,127,127,.1); padding:8px; border-radius:6px; font-size:13px; white-space:pre-wrap; }
+  .body table { border-collapse:collapse; font-size:14px; } .body td, .body th { border:1px solid var(--line); padding:3px 6px; }
+  .prev { border-left:3px solid var(--line); padding-left:10px; margin:8px 0; color:var(--mut); font-size:14px; }
+  textarea { width:100%; min-height:44px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--fg); margin-top:8px; }
+  .row { display:flex; gap:12px; align-items:center; margin-top:6px; color:var(--mut); font-size:14px; flex-wrap:wrap; }
+  .done { border-color:var(--acc); }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px; justify-content:center; }
+  .note { color:var(--mut); font-size:14px; }
+  .opt { color:var(--mut); font-size:13px; font-weight:400; }
+</style>
+</head>
+<body>
+<header><button id="back" hidden>←</button><h1 id="title">軟體刷題</h1><span id="clock" class="note"></span></header>
+<main id="app"></main>
+<div class="bar" id="bar" hidden>
+  <button class="pri" id="send">送出給 Claude</button>
+  <button id="copy">複製作答</button>
+</div>
+<script>
+const REPO = "chenan1126/exam-practice";
+const D = window.DATA, Q = D.questions;
+const WEEKS = [
+  ["第 1 週 11/30–12/6", ["U1","U2","U3","U4"]],
+  ["第 2 週 12/7–12/13", ["U5","U6","U7","U8"]],
+  ["第 3 週 12/14–12/20", ["U9","U10","U11","U12"]],
+  ["第 4 週 12/21–12/27", ["M-中央112","M-交大113"]],
+  ["第 5 週 12/28–1/3", ["M-中央113","M-清大108"]],
+  ["第 6 週 1/4–1/10", ["M-中央114","M-交大114"]],
+  ["第 7 週 1/11–1/17", ["M-中央115","M-交大115"]],
+  ["第 8 週 1/18–1/25", ["M-清大109"]],
+];
+const U = Object.fromEntries(D.units.map(u => [u.id, u]));
+const store = JSON.parse(localStorage.getItem("ans") || "{}");
+const save = () => localStorage.setItem("ans", JSON.stringify(store));
+const $ = s => document.querySelector(s);
+let tick = null;
+
+function md(src) {
+  const math = [];
+  const unesc = t => t.replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&");
+  src = src.replace(/<math[^>]*>([\s\S]*?)<\/math>/g, (_, t) => (math.push([unesc(t), false]), `@@M${math.length - 1}@@`));
+  src = src.replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => (math.push([t, true]), `@@M${math.length - 1}@@`))
+           .replace(/\$([^$\n]+?)\$/g, (_, t) => (math.push([t, false]), `@@M${math.length - 1}@@`));
+  let html = marked.parse(src);
+  return html.replace(/@@M(\d+)@@/g, (_, i) => {
+    const [t, disp] = math[+i];
+    try { return katex.renderToString(t, { displayMode: disp, throwOnError: false }); }
+    catch { return t; }
+  });
+}
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const done = u => u.qids.filter(id => store[id]?.a?.trim()).length;
+
+function home() {
+  clearInterval(tick); $("#clock").textContent = "";
+  $("#title").textContent = "軟體刷題"; $("#back").hidden = true; $("#bar").hidden = true;
+  let h = `<p class="note">做完一個單元按「送出給 Claude」，會開一個 GitHub Issue，按 Submit 就好。作答存在這支手機的瀏覽器裡。</p>`;
+  for (const [w, ids] of WEEKS) {
+    h += `<div class="week">${w}</div>`;
+    for (const id of ids) {
+      const u = U[id]; if (!u) continue;
+      h += `<a class="unit" href="#${encodeURIComponent(id)}"><span>${u.id.startsWith("M-") ? "" : u.id + " "}${u.name}</span><small>${done(u)} / ${u.qids.length}</small></a>`;
+    }
+  }
+  $("#app").innerHTML = h; window.scrollTo(0, 0);
+}
+
+function unit(u) {
+  $("#title").textContent = u.kind === "mock" ? u.name : `${u.id} ${u.name}`;
+  $("#back").hidden = false; $("#bar").hidden = false;
+  let h = u.kind === "mock" ? `<p class="note">整份計時，照正式考試做。上方計時從第一次作答開始。</p>`
+                            : `<p class="note">中央 ⭐ 先做，一題約 4 分鐘；清大選做。只寫答案就好，不確定就勾「猜的」。</p>`;
+  for (const id of u.qids) {
+    const q = Q[id], s = store[id] || {};
+    const opt = q.school === "清大" && u.kind === "unit" ? ` <span class="opt">選做</span>` : "";
+    const star = q.key || q.repeat ? `<span class="badge star">⭐${q.repeat ? " 重複：" + q.repeat : ""}</span>` : "";
+    const prev = q.prev && /previous question|previous problem|above|上題|前題|Follow the|Following the|承上/i.test(q.body) ? `<button class="sm" data-prev="${q.prev}">看上一題</button><div class="prev" hidden></div>` : "";
+    h += `<div class="q ${s.a?.trim() ? "done" : ""}" data-id="${id}">
+      <div class="qh">${q.label}${opt} ${star}</div>
+      ${prev}
+      <div class="body">${md(q.body)}</div>
+      <textarea placeholder="答案（例：ACD、或第一步算式）">${s.a || ""}</textarea>
+      <div class="row"><label><input type="checkbox" class="g" ${s.g ? "checked" : ""}> 猜的</label><span class="t">${s.t ? "⏱ " + fmt(s.t) : ""}</span></div>
+    </div>`;
+  }
+  $("#app").innerHTML = h; window.scrollTo(0, 0);
+
+  let cur = null, last = Date.now();
+  clearInterval(tick);
+  tick = setInterval(() => {
+    const now = Date.now();
+    if (cur && document.visibilityState === "visible") {
+      const s = store[cur] ||= {}; s.t = (s.t || 0) + Math.round((now - last) / 1000); save();
+      const el = document.querySelector(`.q[data-id="${CSS.escape(cur)}"] .t`); if (el) el.textContent = "⏱ " + fmt(s.t);
+    }
+    if (u.kind === "mock") {
+      const tot = u.qids.reduce((a, id) => a + (store[id]?.t || 0), 0);
+      $("#clock").textContent = "總計 " + fmt(tot);
+    }
+    last = now;
+  }, 1000);
+
+  $("#app").querySelectorAll(".q").forEach(box => {
+    const id = box.dataset.id, ta = box.querySelector("textarea");
+    ta.addEventListener("focus", () => { cur = id; last = Date.now(); });
+    ta.addEventListener("input", () => { (store[id] ||= {}).a = ta.value; save(); box.classList.toggle("done", !!ta.value.trim()); });
+    box.querySelector(".g").addEventListener("change", e => { (store[id] ||= {}).g = e.target.checked; save(); });
+    const pb = box.querySelector("[data-prev]");
+    if (pb) pb.addEventListener("click", () => {
+      const div = pb.nextElementSibling;
+      if (div.hidden && !div.innerHTML) div.innerHTML = md(Q[pb.dataset.prev]?.body || "");
+      div.hidden = !div.hidden;
+    });
+  });
+
+  const report = () => {
+    const d = new Date().toISOString().slice(0, 10);
+    const lines = u.qids.filter(id => store[id]?.a?.trim()).map(id => {
+      const q = Q[id], s = store[id];
+      return `- ${q.label}${q.key || q.repeat ? " ⭐" : ""} | 答：${s.a.trim().replace(/\n/g, " / ")}${s.g ? " | 猜" : ""}${s.t ? " | " + fmt(s.t) : ""} | \`${id}\``;
+    });
+    const skipped = u.qids.length - lines.length;
+    return { title: `${u.kind === "mock" ? u.name : u.id + " " + u.name} 作答 ${d}`,
+             body: `${lines.join("\n")}\n\n已作答 ${lines.length} 題，未作答 ${skipped} 題。` };
+  };
+  $("#send").onclick = () => {
+    const r = report();
+    let url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(r.title)}&body=${encodeURIComponent(r.body)}`;
+    if (url.length > 7500) {
+      navigator.clipboard?.writeText(r.body);
+      alert("作答太長，已複製到剪貼簿，開啟後請貼到內文。");
+      url = `https://github.com/${REPO}/issues/new?title=${encodeURIComponent(r.title)}`;
+    }
+    window.open(url, "_blank");
+  };
+  $("#copy").onclick = async () => {
+    const r = report();
+    try { await navigator.clipboard.writeText(r.title + "\n" + r.body); alert("已複製"); }
+    catch { prompt("複製下面的文字", r.title + "\n" + r.body); }
+  };
+}
+
+function route() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  U[id] ? unit(U[id]) : home();
+}
+$("#back").onclick = () => { location.hash = ""; };
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
