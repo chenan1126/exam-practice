@@ -2,6 +2,7 @@
 
 用法：python3 -I build.py   （在任何目錄都可以）
 單元依「主要概念」（標籤第一個概念）分配；沒被任何單元列到的概念會進該科的「其他」。
+單元題依 [重複::] 標籤去重；共用同一段題目的小題合成一張卡。
 """
 import os, re, json, glob, shutil
 
@@ -172,6 +173,58 @@ def scan_file(path):
     return out
 
 
+def merge_shared(qs):
+    """幾個小題共用同一段題目時合成一張卡，避免同一段題目連續出現好幾次。"""
+    out, seen = [], {}
+    for q in qs:
+        k = (q["file"], q["body"])
+        if k not in seen:
+            seen[k] = dict(q, nums=[q["q"]])
+            out.append(seen[k])
+            continue
+        m = seen[k]
+        m["nums"].append(q["q"])
+        m["concepts"] = m["concepts"] + [c for c in q["concepts"] if c not in m["concepts"]]
+        m["key"] = m["key"] or q["key"]
+        m["repeat"] = ", ".join(dict.fromkeys(x for x in (m["repeat"] + ", " + q["repeat"]).split(", ") if x))
+    return out
+
+
+def dedupe(pool, sort_key):
+    """依 [重複::] 標籤分組，每組只留一份考卷的版本（同一份考卷內的小題都保留）。
+    留小題最多的那份，一樣多就留排序在前的。回傳 (保留清單, 移除清單)。"""
+    by_num = {}
+    for q in pool:
+        for n in q["nums"]:
+            by_num.setdefault((q["school"], q["year"], n), []).append(q)
+    parent = {q["id"]: q["id"] for q in pool}
+
+    def find(x):
+        while parent[x] != x:
+            x = parent[x]
+        return x
+
+    for q in pool:
+        for school, year, n in re.findall(r"(中央|交大|清大)(\d+) Q(?:問答|申論)?(\d+)", q["repeat"]):
+            # 同一份考卷可能有兩個相同題號（不同大題），用概念重疊來分辨
+            for o in by_num.get((school, int(year), n), []):
+                if o["file"] != q["file"] and set(o["concepts"]) & set(q["concepts"]):
+                    parent[find(q["id"])] = find(o["id"])
+    groups = {}
+    for q in pool:
+        groups.setdefault(find(q["id"]), []).append(q)
+    kept, dropped = [], []
+    for g in groups.values():
+        g.sort(key=sort_key)
+        parts = {}
+        for q in g:
+            parts[q["file"]] = parts.get(q["file"], 0) + len(q["nums"])
+        keep = max(parts, key=parts.get)
+        for q in g:
+            (kept if q["file"] == keep else dropped).append(q)
+    return kept, dropped
+
+
 def fix_images(body, school, subject):
     def rep(m):
         name = m.group(1).split("|")[0].strip()
@@ -192,7 +245,7 @@ def main():
             continue
         parts = os.path.relpath(path, ROOT).split(os.sep)
         if (parts[0], parts[1]) in folders:
-            qs.extend(scan_file(path))
+            qs.extend(merge_shared(scan_file(path)))
     if os.path.isdir(os.path.join(OUT, "img")):
         shutil.rmtree(os.path.join(OUT, "img"))
     os.makedirs(os.path.join(OUT, "img"))
@@ -202,7 +255,8 @@ def main():
         q["prev"] = last.get(q["file"], "")
         last[q["file"]] = q["id"]
         q["body"] = fix_images(q["body"], q["school"], q["subject"])
-        q["label"] = f"{q['school']}{q['year']} Q{q['q']}"
+        nums = q["nums"]
+        q["label"] = f"{q['school']}{q['year']} Q{nums[0]}" + (f"–{nums[-1]}" if len(nums) > 1 else "")
 
     sort_key = lambda q: (SCHOOL_ORDER[q["school"]], 0 if (q["school"] == "中央" and (q["key"] or q["repeat"])) else 1,
                           q["year"], q["line"])
@@ -210,18 +264,20 @@ def main():
     for s in SECTIONS:
         pool = [q for q in qs if (q["school"], q["subject"]) in s["folders"]]
         hold = set(s["mocks"]) | set(s.get("exclude", []))
+        # 單元題去掉重複；模考維持整份考卷
+        practice, dropped = dedupe([q for q in pool if (q["school"], q["year"]) not in hold], sort_key)
+        print(s["name"], "移除重複", len(dropped), "題")
         listed = {c for _, units in s["groups"] for _, _, cs in units for c in cs}
         groups = []
         for gname, units in s["groups"]:
             us = []
             for uid, name, cs in units:
-                items = sorted([q for q in pool if q["concepts"][0] in cs
-                                and (q["school"], q["year"]) not in hold], key=sort_key)
+                items = sorted([q for q in practice if q["concepts"][0] in cs], key=sort_key)
                 us.append(dict(id=uid, name=name, kind="unit", qids=[q["id"] for q in items]))
             groups.append(dict(name=gname, units=us))
         # 清大計算機科學同時含離散與演算法，各自只收列到的概念
-        other = sorted([q for q in pool if q["concepts"][0] not in listed and q["subject"] != "計算機科學"
-                        and (q["school"], q["year"]) not in hold], key=sort_key)
+        other = sorted([q for q in practice if q["concepts"][0] not in listed and q["subject"] != "計算機科學"],
+                       key=sort_key)
         if True:
             if other:
                 groups[-1]["units"].append(dict(id=f"{s['id']}-other", name="其他", kind="unit",
