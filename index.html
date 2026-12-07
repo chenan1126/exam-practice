@@ -16,51 +16,62 @@
   }
   * { box-sizing: border-box; } [hidden] { display:none !important; }
   html, body { overflow-x:hidden; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
+  html { font-size:var(--fs, 20px); }
+  body { margin:0; background:var(--bg); color:var(--fg); font:1rem/1.7 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; }
   header { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 14px; display:flex; gap:10px; align-items:center; }
-  header h1 { font-size:17px; margin:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  main { max-width:760px; margin:0 auto; padding:12px 14px 120px; }
+  header h1 { font-size:.9rem; margin:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  main { max-width:760px; margin:0 auto; padding:8px 10px 170px; }
   a { color:var(--acc); }
   button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:8px; padding:7px 12px; }
   button.pri { background:var(--acc); color:#fff; border-color:var(--acc); }
-  .week { margin:18px 0 6px; font-weight:600; color:var(--mut); font-size:14px; }
+  .week { margin:18px 0 6px; font-weight:600; color:var(--mut); font-size:.85rem; }
   .unit { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:var(--card); border:1px solid var(--line); border-radius:10px; margin:6px 0; text-decoration:none; color:var(--fg); }
   .unit small { color:var(--mut); }
   .q { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:14px 0; }
   .qh { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-weight:600; margin-bottom:6px; }
-  .badge { font-size:12px; font-weight:500; border-radius:6px; padding:1px 7px; border:1px solid var(--line); color:var(--mut); }
+  .badge { font-size:.7rem; font-weight:500; border-radius:6px; padding:1px 7px; border:1px solid var(--line); color:var(--mut); }
   .badge.star { color:var(--star); border-color:var(--star); }
   .body { overflow-x:auto; overflow-wrap:anywhere; min-width:0; }
   .q { min-width:0; overflow:hidden; }
   .katex-display { overflow-x:auto; overflow-y:hidden; }
   .body .katex { white-space:normal; }
   .body img { max-width:100%; height:auto; }
-  .body pre { overflow-x:auto; background:rgba(127,127,127,.1); padding:8px; border-radius:6px; font-size:13px; white-space:pre-wrap; }
-  .body table { border-collapse:collapse; font-size:14px; } .body td, .body th { border:1px solid var(--line); padding:3px 6px; }
-  .prev { border-left:3px solid var(--line); padding-left:10px; margin:8px 0; color:var(--mut); font-size:14px; }
-  textarea { width:100%; min-height:44px; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--fg); margin-top:8px; }
-  .row { display:flex; gap:12px; align-items:center; margin-top:6px; color:var(--mut); font-size:14px; flex-wrap:wrap; }
+  .body pre { overflow-x:auto; background:rgba(127,127,127,.1); padding:8px; border-radius:6px; font-size:.85em; white-space:pre-wrap; }
+  .body table { border-collapse:collapse; font-size:.9em; } .body td, .body th { border:1px solid var(--line); padding:3px 6px; }
+  .prev { border-left:3px solid var(--line); padding-left:10px; margin:8px 0; color:var(--mut); font-size:.85rem; }
+  textarea { width:100%; min-height:3.4em; font:inherit; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--bg); color:var(--fg); margin-top:8px; }
+  .row { display:flex; gap:12px; align-items:center; margin-top:6px; color:var(--mut); font-size:.85rem; flex-wrap:wrap; }
   .done { border-color:var(--acc); }
-  .bar { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); display:flex; gap:8px; justify-content:center; }
-  .note { color:var(--mut); font-size:14px; }
+  .bar { position:fixed; left:0; right:0; bottom:0; background:var(--bg); border-top:1px solid var(--line); padding:10px 14px calc(10px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:8px; align-items:center; }
+  .bar > div { display:flex; gap:8px; width:100%; max-width:760px; }
+  .bar button, .bar select { flex:1; min-width:0; }
+  select { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--fg); border-radius:8px; text-align:center; }
+  button:disabled { opacity:.35; }
+  input.g { width:1.1em; height:1.1em; }
+  .note { color:var(--mut); font-size:.8rem; }
   .tabs { display:flex; gap:8px; margin:4px 0 8px; } .tabs button { flex:1; }
-  .opt { color:var(--mut); font-size:13px; font-weight:400; }
+  .opt { color:var(--mut); font-size:.75rem; font-weight:400; }
 </style>
 </head>
 <body>
-<header><button id="back" hidden>←</button><h1 id="title">資工所刷題</h1><span id="clock" class="note"></span></header>
+<header><button id="back" hidden>←</button><h1 id="title">資工所刷題</h1><span id="clock" class="note"></span><button id="smaller" aria-label="縮小字體">A−</button><button id="bigger" aria-label="放大字體">A＋</button></header>
 <main id="app"></main>
 <div class="bar" id="bar" hidden>
-  <button class="pri" id="send">送出給 Claude</button>
-  <button id="copy">複製作答</button>
+  <div><button id="pv">← 上一題</button><select id="jump" aria-label="跳到第幾題"></select><button class="pri" id="nx">下一題 →</button></div>
+  <div><button id="send">送出給 Claude</button><button id="copy">複製作答</button></div>
 </div>
 <script>
 const REPO = "chenan1126/exam-practice";
 const D = window.DATA, Q = D.questions;
-const WEEK = { U1:"第 1 週", U2:"第 1 週", U3:"第 1 週", U4:"第 1 週", U5:"第 2 週", U6:"第 2 週", U7:"第 2 週", U8:"第 2 週",
-  U9:"第 3 週", U10:"第 3 週", U11:"第 3 週", U12:"第 3 週",
-  "M-sw-中央112":"第 4 週", "M-sw-交大113":"第 4 週", "M-sw-中央113":"第 5 週", "M-sw-清大108":"第 5 週",
-  "M-sw-中央114":"第 6 週", "M-sw-交大114":"第 6 週", "M-sw-中央115":"第 7 週", "M-sw-交大115":"第 7 週", "M-sw-清大109":"第 8 週" };
+const WEEK = {};
+[["W1","U1 U2 U3 LA1 LA2 LA3 CO2 CO3 OS1"],
+ ["W2","U4 U5 U6 LA4 DM1 DM2 CO1 CO4 CO5"],
+ ["W3","U7 U8 LA5 LA6 CO7 OS2 OS3"],
+ ["W4","U9 U10 U11 LA7 DM3 OS4 OS5 OS6 OS7"],
+ ["W5","U12 DM4 DM5 DM6 CO6 CO8 OS8 M-sw-中央112 M-math-中央113 M-hw-中央113"],
+ ["W6","M-sw-中央113 M-math-中央114 M-hw-中央114 M-sw-交大113 M-math-交大114 M-hw-交大114"],
+ ["W7","M-sw-中央114 M-sw-中央115 M-math-中央115 M-hw-中央115 M-sw-交大114 M-sw-交大115 M-math-交大115 M-hw-交大115"]]
+  .forEach(([w, ids]) => ids.split(" ").forEach(id => WEEK[id] = w));
 const U = {};
 for (const sec of D.sections) for (const g of sec.groups) for (const u of g.units) { u.sec = sec.name; U[u.id] = u; }
 const store = JSON.parse(localStorage.getItem("ans") || "{}");
@@ -87,7 +98,7 @@ const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const done = u => u.qids.filter(id => store[id]?.a?.trim()).length;
 
 function home() {
-  clearInterval(tick); $("#clock").textContent = "";
+  clearInterval(tick); $("#clock").textContent = ""; document.onkeydown = null;
   $("#title").textContent = "資工所刷題"; $("#back").hidden = true; $("#bar").hidden = true;
   const cur = localStorage.getItem("sec") || D.sections[0].id;
   let h = `<div class="tabs">${D.sections.map(x => `<button data-sec="${x.id}" class="${x.id === cur ? "pri" : ""}">${x.name}</button>`).join("")}</div>`;
@@ -108,14 +119,14 @@ function unit(u) {
   CUR_SEC = u.sec;
   $("#title").textContent = u.kind === "mock" ? u.name : `${u.sec} ${u.id.includes("-other") ? "" : u.id} ${u.name}`;
   $("#back").hidden = false; $("#bar").hidden = false;
-  let h = u.kind === "mock" ? `<p class="note">整份計時，照正式考試做。上方計時從第一次作答開始。</p>`
+  let h = u.kind === "mock" ? `<p class="note">整份計時，照正式考試做。上方是各題停留時間的總和。</p>`
                             : `<p class="note">中央 ⭐ 先做，一題約 4 分鐘${u.sec === "軟體" ? "；清大選做" : ""}${u.sec === "數學" ? "；中央 111 起線代計算題答案取 mod 5" : ""}。只寫答案就好，不確定就勾「猜的」。</p>`;
   for (const id of u.qids) {
     const q = Q[id], s = store[id] || {};
     const opt = q.school === "清大" && u.kind === "unit" && u.sec === "軟體" ? ` <span class="opt">選做</span>` : "";
     const star = q.key || q.repeat ? `<span class="badge star">⭐${q.repeat ? " 重複：" + q.repeat : ""}</span>` : "";
     const prev = q.prev && /previous question|previous problem|above|上題|前題|Follow the|Following the|承上/i.test(q.body) ? `<button class="sm" data-prev="${q.prev}">看上一題</button><div class="prev" hidden></div>` : "";
-    h += `<div class="q ${s.a?.trim() ? "done" : ""}" data-id="${id}">
+    h += `<div class="q ${s.a?.trim() ? "done" : ""}" data-id="${id}" hidden>
       <div class="qh">${q.label}${opt} ${star}</div>
       ${prev}
       <div class="body">${md(q.body)}</div>
@@ -125,7 +136,27 @@ function unit(u) {
   }
   $("#app").innerHTML = h; window.scrollTo(0, 0);
 
-  let cur = null, last = Date.now();
+  let cur = null, last = Date.now(), pos = 0;
+  const boxes = [...$("#app").querySelectorAll(".q")];
+  const label = (id, i) => `${i + 1} / ${u.qids.length}${store[id]?.a?.trim() ? " ✓" : ""}`;
+  $("#jump").innerHTML = u.qids.map((id, i) => `<option value="${i}">${label(id, i)}</option>`).join("");
+  const show = i => {
+    pos = Math.max(0, Math.min(i, boxes.length - 1));
+    boxes.forEach((b, k) => b.hidden = k !== pos);
+    cur = u.qids[pos] || null; last = Date.now();
+    $("#jump").value = pos; $("#pv").disabled = pos === 0; $("#nx").disabled = pos >= boxes.length - 1;
+    localStorage.setItem("pos:" + u.id, cur || "");
+    window.scrollTo(0, 0);
+  };
+  $("#pv").onclick = () => show(pos - 1);
+  $("#nx").onclick = () => show(pos + 1);
+  $("#jump").onchange = e => { show(+e.target.value); e.target.blur(); };
+  document.onkeydown = e => {
+    if (/TEXTAREA|SELECT|INPUT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "ArrowLeft") show(pos - 1);
+    if (e.key === "ArrowRight") show(pos + 1);
+  };
+  show(u.qids.indexOf(localStorage.getItem("pos:" + u.id)));
   clearInterval(tick);
   tick = setInterval(() => {
     const now = Date.now();
@@ -142,8 +173,7 @@ function unit(u) {
 
   $("#app").querySelectorAll(".q").forEach(box => {
     const id = box.dataset.id, ta = box.querySelector("textarea");
-    ta.addEventListener("focus", () => { cur = id; last = Date.now(); });
-    ta.addEventListener("input", () => { (store[id] ||= {}).a = ta.value; save(); box.classList.toggle("done", !!ta.value.trim()); });
+    ta.addEventListener("input", () => { (store[id] ||= {}).a = ta.value; save(); box.classList.toggle("done", !!ta.value.trim()); const i = u.qids.indexOf(id); $("#jump").options[i].text = label(id, i); });
     box.querySelector(".g").addEventListener("change", e => { (store[id] ||= {}).g = e.target.checked; save(); });
     const pb = box.querySelector("[data-prev]");
     if (pb) pb.addEventListener("click", () => {
@@ -184,6 +214,11 @@ function route() {
   const id = decodeURIComponent(location.hash.slice(1));
   U[id] ? unit(U[id]) : home();
 }
+let fs = +localStorage.getItem("fs") || 20;
+const setFs = n => { fs = Math.max(16, Math.min(n, 30)); document.documentElement.style.setProperty("--fs", fs + "px"); localStorage.setItem("fs", fs); };
+$("#smaller").onclick = () => setFs(fs - 2);
+$("#bigger").onclick = () => setFs(fs + 2);
+setFs(fs);
 $("#back").onclick = () => { location.hash = ""; };
 window.addEventListener("hashchange", route);
 route();
