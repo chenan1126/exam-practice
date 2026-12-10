@@ -110,7 +110,8 @@ function md(src) {
   });
 }
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-const done = u => u.qids.filter(id => store[id]?.a?.trim()).length;
+const has = id => !!(store[id]?.a?.trim() || store[id]?.n);
+const done = u => u.qids.filter(has).length;
 
 function home() {
   clearInterval(tick); $("#clock").textContent = ""; document.onkeydown = null;
@@ -136,25 +137,25 @@ function unit(u) {
   $("#title").textContent = u.kind === "mock" ? u.name : `${u.sec} ${u.id.includes("-other") ? "" : u.id} ${u.name}`;
   $("#back").hidden = false; $("#bar").hidden = false;
   let h = u.kind === "mock" ? `<p class="note">整份計時，照正式考試做。上方是各題停留時間的總和。</p>`
-                            : `<p class="note">中央 ⭐ 先做，一題約 4 分鐘${u.sec === "軟體" ? "；清大選做" : ""}${u.sec === "數學" ? "；中央 111 起線代計算題答案取 mod 5" : ""}。只寫答案就好，不確定就勾「猜的」。</p>`;
+                            : `<p class="note">中央 ⭐ 先做，一題約 4 分鐘${u.sec === "軟體" ? "；清大選做" : ""}${u.sec === "數學" ? "；中央 111 起線代計算題答案取 mod 5" : ""}。只寫答案就好，不確定就勾「猜的」，完全不會就勾「不會」。</p>`;
   for (const id of u.qids) {
     const q = Q[id], s = store[id] || {};
     const opt = q.school === "清大" && u.kind === "unit" && u.sec === "軟體" ? ` <span class="opt">選做</span>` : "";
     const star = q.key || q.repeat ? `<span class="badge star">⭐${q.repeat ? " 重複：" + q.repeat : ""}</span>` : "";
     const prev = q.prev && /previous question|previous problem|above|上題|前題|Follow the|Following the|承上/i.test(q.body) ? `<button class="sm" data-prev="${q.prev}">看上一題</button><div class="prev" hidden></div>` : "";
-    h += `<div class="q ${s.a?.trim() ? "done" : ""}" data-id="${id}" hidden>
+    h += `<div class="q ${has(id) ? "done" : ""}" data-id="${id}" hidden>
       <div class="qh">${q.label}${opt} ${star}</div>
       ${prev}
       <div class="body">${md(q.body)}</div>
       <div class="ans"><textarea placeholder="答案（例：ACD、或第一步算式）">${s.a || ""}</textarea>
-      <div class="row"><label><input type="checkbox" class="g" ${s.g ? "checked" : ""}> 猜的</label><span class="t">${s.t ? "⏱ " + fmt(s.t) : ""}</span></div></div>
+      <div class="row"><label><input type="checkbox" class="g" ${s.g ? "checked" : ""}> 猜的</label><label><input type="checkbox" class="g nk" ${s.n ? "checked" : ""}> 不會</label><span class="t">${s.t ? "⏱ " + fmt(s.t) : ""}</span></div></div>
     </div>`;
   }
   $("#app").innerHTML = h; window.scrollTo(0, 0);
 
   let cur = null, last = Date.now(), pos = 0;
   const boxes = [...$("#app").querySelectorAll(".q")];
-  const label = (id, i) => `${i + 1} / ${u.qids.length}${store[id]?.a?.trim() ? " ✓" : ""}`;
+  const label = (id, i) => `${i + 1} / ${u.qids.length}${has(id) ? " ✓" : ""}`;
   $("#jump").innerHTML = u.qids.map((id, i) => `<option value="${i}">${label(id, i)}</option>`).join("");
   const show = i => {
     pos = Math.max(0, Math.min(i, boxes.length - 1));
@@ -189,7 +190,9 @@ function unit(u) {
 
   $("#app").querySelectorAll(".q").forEach(box => {
     const id = box.dataset.id, ta = box.querySelector("textarea");
-    ta.addEventListener("input", () => { (store[id] ||= {}).a = ta.value; save(); box.classList.toggle("done", !!ta.value.trim()); const i = u.qids.indexOf(id); $("#jump").options[i].text = label(id, i); });
+    const mark = () => { save(); box.classList.toggle("done", has(id)); const i = u.qids.indexOf(id); $("#jump").options[i].text = label(id, i); };
+    ta.addEventListener("input", () => { (store[id] ||= {}).a = ta.value; mark(); });
+    box.querySelector(".nk").addEventListener("change", e => { (store[id] ||= {}).n = e.target.checked; mark(); });
     box.querySelector(".g").addEventListener("change", e => { (store[id] ||= {}).g = e.target.checked; save(); });
     const pb = box.querySelector("[data-prev]");
     if (pb) pb.addEventListener("click", () => {
@@ -201,9 +204,9 @@ function unit(u) {
 
   const report = () => {
     const d = new Date().toISOString().slice(0, 10);
-    const lines = u.qids.filter(id => store[id]?.a?.trim()).map(id => {
+    const lines = u.qids.filter(has).map(id => {
       const q = Q[id], s = store[id];
-      return `- ${q.label}${q.key || q.repeat ? " ⭐" : ""} | 答：${s.a.trim().replace(/\n/g, " / ")}${s.g ? " | 猜" : ""}${s.t ? " | " + fmt(s.t) : ""} | \`${id}\``;
+      return `- ${q.label}${q.key || q.repeat ? " ⭐" : ""} | 答：${[s.n ? "不會" : "", (s.a || "").trim().replace(/\n/g, " / ")].filter(Boolean).join(" / ")}${s.g ? " | 猜" : ""}${s.t ? " | " + fmt(s.t) : ""} | \`${id}\``;
     });
     const skipped = u.qids.length - lines.length;
     return { title: `${u.kind === "mock" ? u.name : u.sec + " " + (u.id.includes("-other") ? "" : u.id + " ") + u.name} 作答 ${d}`,
