@@ -6,11 +6,13 @@
 """
 import os, re, json, glob, shutil
 
-VAULT = "/Users/chenan/Documents/chenan_vault"
+VAULT = os.environ.get("VAULT", "/Users/chenan/Documents/chenan_vault")
 ROOT = os.path.join(VAULT, "40 Sources", "資工所考古題")
 OUT = os.path.dirname(os.path.abspath(__file__))
 TAG = re.compile(r"^🏷️ (?:Q(\S+) )?\[概念:: ([^\]]*)\](.*)$")
 SCHOOL_ORDER = {"中央": 0, "交大": 1, "清大": 2}
+# 每單元最多出幾題（單元概念比這多時，每個概念仍保留 1 題）。刷題只用來找弱點，錯的檢討時再加出。
+UNIT_CAP = 12
 
 # 每一科：使用哪些考卷資料夾、模考、單元（分組標題, [(單元 id, 名稱, [概念…])]）
 SECTIONS = [
@@ -225,6 +227,23 @@ def dedupe(pool, sort_key):
     return kept, dropped
 
 
+def pick(items):
+    """每個主要概念輪流抽一題，直到上限。概念內：重點／重複優先、年份新的優先，中央與交大輪流。"""
+    by_concept = {}
+    for q in items:
+        by_concept.setdefault(q["concepts"][0], []).append(q)
+    queues = []
+    for qs in sorted(by_concept.values(), key=len, reverse=True):
+        schools = {}
+        for q in sorted(qs, key=lambda q: (not (q["key"] or q["repeat"]), -q["year"], q["line"])):
+            schools.setdefault(q["school"], []).append(q)
+        order = sorted(schools, key=SCHOOL_ORDER.get)
+        queues.append([schools[k][i] for i in range(len(qs)) for k in order if i < len(schools[k])])
+    cap = max(UNIT_CAP, len(queues))
+    out = [qs[i] for i in range(len(items)) for qs in queues if i < len(qs)]
+    return out[:cap]
+
+
 def fix_images(body, school, subject):
     def rep(m):
         name = m.group(1).split("|")[0].strip()
@@ -272,7 +291,7 @@ def main():
         for gname, units in s["groups"]:
             us = []
             for uid, name, cs in units:
-                items = sorted([q for q in practice if q["concepts"][0] in cs], key=sort_key)
+                items = sorted(pick([q for q in practice if q["concepts"][0] in cs]), key=sort_key)
                 us.append(dict(id=uid, name=name, kind="unit", qids=[q["id"] for q in items]))
             groups.append(dict(name=gname, units=us))
         # 清大計算機科學同時含離散與演算法，各自只收列到的概念
@@ -280,6 +299,7 @@ def main():
                        key=sort_key)
         if True:
             if other:
+                other = sorted(pick(other), key=sort_key)
                 groups[-1]["units"].append(dict(id=f"{s['id']}-other", name="其他", kind="unit",
                                                 qids=[q["id"] for q in other]))
         mocks = []
