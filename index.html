@@ -27,6 +27,8 @@
   .week { margin:18px 0 6px; font-weight:600; color:var(--mut); font-size:.85rem; }
   .unit { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:var(--card); border:1px solid var(--line); border-radius:10px; margin:6px 0; text-decoration:none; color:var(--fg); }
   .unit small { color:var(--mut); }
+  .unit .imp { display:block; font-size:12px; color:#b8860b; }
+  .unit .imp .up { color:#d9480f; } .unit .imp .down { color:#1971c2; }
   .q { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin:14px 0; }
   .qh { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-weight:600; margin-bottom:6px; }
   .badge { font-size:.7rem; font-weight:500; border-radius:6px; padding:1px 7px; border:1px solid var(--line); color:var(--mut); }
@@ -124,7 +126,8 @@ function home() {
     h += `<div class="week">${g.name}</div><div class="units">`;
     for (const u of g.units) {
       const w = WEEK[u.id] ? `<small> · ${WEEK[u.id]}</small>` : "";
-      h += `<a class="unit" href="#${encodeURIComponent(u.id)}"><span>${u.kind === "mock" ? u.name.replace(/^模考 \S+ /, "") : (u.id.includes("-other") ? "" : u.id + " ") + u.name}${w}</span><small>${done(u)} / ${u.qids.length}</small></a>`;
+      const st = u.imp ? `<small class="imp" title="重要度：中央、交大出題年份比例；題數為中央／交大主要概念題數">${"★".repeat(u.imp)} 中央 ${u.ncu}·交大 ${u.nycu}${u.trend ? ` · <b class="${u.trend === "升溫" ? "up" : "down"}">${u.trend === "升溫" ? "↑升溫" : "↓降溫"}</b>` : ""}</small>` : "";
+      h += `<a class="unit" href="#${encodeURIComponent(u.id)}"><span>${u.kind === "mock" ? u.name.replace(/^模考 \S+ /, "") : (u.id.includes("-other") ? "" : u.id + " ") + u.name}${w}${st}</span><small>${done(u)} / ${u.qids.length}</small></a>`;
     }
     h += `</div>`;
   }

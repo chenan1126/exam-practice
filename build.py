@@ -10,18 +10,18 @@ VAULT = os.environ.get("VAULT", "/Users/chenan/Documents/chenan_vault")
 ROOT = os.path.join(VAULT, "40 Sources", "資工所考古題")
 OUT = os.path.dirname(os.path.abspath(__file__))
 TAG = re.compile(r"^🏷️ (?:Q(\S+) )?\[概念:: ([^\]]*)\](.*)$")
-SCHOOL_ORDER = {"中央": 0, "交大": 1, "清大": 2}
-# 每單元最多出幾題（單元概念比這多時，每個概念仍保留 1 題）。刷題只用來找弱點，錯的檢討時再加出。
-UNIT_CAP = 12
+SCHOOL_ORDER = {"中央": 0, "交大": 1}
+# 每單元最多出幾題（題多的概念優先輪流抽）。刷題只用來找弱點，錯的檢討時再加出。
+UNIT_CAP = 10
 # 不常考的概念不出單元題（模考仍保留整份考卷）：主要概念在中央、交大都只出現在 ≤ RARE_MAX_YEARS 個年份。
 # 約等於 cshub 重要度 1（出現年份 < 15%）在兩校都成立。
 RARE_MAX_YEARS = 1
 
 # 每一科：使用哪些考卷資料夾、模考、單元（分組標題, [(單元 id, 名稱, [概念…])]）
 SECTIONS = [
-    dict(id="sw", name="軟體", folders=[("中央", "軟體"), ("交大", "軟體"), ("清大", "計算機科學")],
-         mocks=[("中央", 112), ("交大", 113), ("中央", 113), ("清大", 108),
-                ("中央", 114), ("交大", 114), ("中央", 115), ("交大", 115), ("清大", 109)],
+    dict(id="sw", name="軟體", folders=[("中央", "軟體"), ("交大", "軟體")],
+         mocks=[("中央", 112), ("交大", 113), ("中央", 113),
+                ("中央", 114), ("交大", 114), ("中央", 115), ("交大", 115)],
          groups=[("資料結構＋演算法", [
              ("U1", "線性結構", ["expression-conversion", "stack", "queue", "linked-list",
                                "array-matrix-storage", "pointer-memory", "c-programming", "sparse-matrix"]),
@@ -44,11 +44,9 @@ SECTIONS = [
                                 "algorithm-design", "string-matching", "randomized-algorithm",
                                 "matching", "computability"]),
          ])],
-         # 清大計算機科學含離散，離散題放到數學科，這裡只收上面列到的概念
          strict=True),
-    dict(id="math", name="數學", folders=[("中央", "數學"), ("交大", "數學"), ("清大", "計算機科學")],
+    dict(id="math", name="數學", folders=[("中央", "數學"), ("交大", "數學")],
          mocks=[("中央", 113), ("交大", 114), ("中央", 114), ("中央", 115), ("交大", 115)],
-         exclude=[("清大", 108), ("清大", 109)],
          groups=[
              ("線性代數", [
                  ("LA1", "線性方程組與矩陣", ["linear-system-gauss", "matrix-operations", "matrix-inverse",
@@ -78,8 +76,8 @@ SECTIONS = [
              ]),
          ],
          strict=True),
-    dict(id="hw", name="硬體", folders=[("中央", "硬體"), ("交大", "硬體"), ("清大", "計算機系統")],
-         mocks=[("中央", 113), ("交大", 114), ("清大", 108), ("中央", 114), ("中央", 115), ("交大", 115)],
+    dict(id="hw", name="硬體", folders=[("中央", "硬體"), ("交大", "硬體")],
+         mocks=[("中央", 113), ("交大", 114), ("中央", 114), ("中央", 115), ("交大", 115)],
          groups=[
              ("計算機組織", [
                  ("CO1", "效能", ["performance-cpi", "amdahl", "power-energy", "computer-abstraction",
@@ -242,9 +240,43 @@ def pick(items):
             schools.setdefault(q["school"], []).append(q)
         order = sorted(schools, key=SCHOOL_ORDER.get)
         queues.append([schools[k][i] for i in range(len(qs)) for k in order if i < len(schools[k])])
-    cap = max(UNIT_CAP, len(queues))
+    cap = UNIT_CAP
     out = [qs[i] for i in range(len(items)) for qs in queues if i < len(qs)]
     return out[:cap]
+
+
+RECENT = (113, 114, 115)
+
+
+def importance(share):
+    """cshub 的重要度：出題年份比例 ≥70% 5、≥50% 4、≥30% 3、≥15% 2，其餘 1。"""
+    return 5 if share >= .7 else 4 if share >= .5 else 3 if share >= .3 else 2 if share >= .15 else 1
+
+
+def unit_stats(raw, section_folders, concepts):
+    """單元在中央、交大的題數、重要度（兩校取平均），以及中央＋交大近三年（113–115）比例的升溫／降溫。"""
+    pool = [q for q in raw if (q["school"], q["subject"]) in section_folders]
+    mine = [q for q in pool if q["concepts"][0] in concepts]
+    info, shares = {}, []
+    for school in ("中央", "交大"):
+        ys = {q["year"] for q in pool if q["school"] == school}
+        hit = {q["year"] for q in mine if q["school"] == school}
+        info[school] = sum(q["school"] == school for q in mine)
+        if ys:
+            shares.append(len(hit) / len(ys))
+    imp = importance(sum(shares) / len(shares)) if shares else 1
+
+    def ratio(years_in):
+        tot = sum(q["year"] in years_in(q["year"]) for q in pool)
+        return sum(1 for q in mine if q["year"] in years_in(q["year"])) / tot if tot else 0
+    new = ratio(lambda y: RECENT)
+    old = ratio(lambda y: () if y in RECENT else (y,))
+    trend = ""
+    if old and new >= old * 1.3 and new - old >= .02:
+        trend = "升溫"
+    elif new <= old * .7 and old - new >= .02:
+        trend = "降溫"
+    return dict(ncu=info["中央"], nycu=info["交大"], imp=imp, trend=trend)
 
 
 def fix_images(body, school, subject):
@@ -309,7 +341,8 @@ def main():
             us = []
             for uid, name, cs in units:
                 items = sorted(pick([q for q in practice if q["concepts"][0] in cs]), key=sort_key)
-                us.append(dict(id=uid, name=name, kind="unit", qids=[q["id"] for q in items]))
+                us.append(dict(id=uid, name=name, kind="unit", qids=[q["id"] for q in items],
+                               **unit_stats(raw, s["folders"], set(cs))))
             groups.append(dict(name=gname, units=us))
         # 清大計算機科學同時含離散與演算法，各自只收列到的概念
         other = sorted([q for q in practice if q["concepts"][0] not in listed and q["subject"] != "計算機科學"],
@@ -340,7 +373,9 @@ def main():
         f.write(";\n")
     for s in sections:
         for g in s["groups"]:
-            print(s["name"], g["name"], " ".join(f"{u['id']}:{len(u['qids'])}" for u in g["units"]))
+            print(s["name"], g["name"], " ".join(
+                f"{u['id']}:{len(u['qids'])}" + (f"(★{u['imp']} 中央{u['ncu']}/交大{u['nycu']}{u['trend']})" if "imp" in u else "")
+                for u in g["units"]))
 
 
 if __name__ == "__main__":
