@@ -80,12 +80,12 @@ const REPO = "chenan1126/exam-practice";
 const D = window.DATA, Q = D.questions;
 const WEEK = {};
 [["W1","U1 U2 U3 LA1 LA2 LA3 CO2 CO3 OS1"],
- ["W2","U4 U5 U6 LA4 DM1 DM2 CO1 CO4 CO5"],
- ["W3","U7 U8 LA5 LA6 CO7 OS2 OS3"],
- ["W4","U9 U10 U11 LA7 DM3 OS4 OS5 OS6 OS7"],
- ["W5","U12 DM4 DM5 DM6 CO6 CO8 OS8 M-sw-中央112 M-math-中央113 M-hw-中央113"],
- ["W6","M-sw-中央113 M-math-中央114 M-hw-中央114 M-sw-交大113 M-math-交大114 M-hw-交大114"],
- ["W7","M-sw-中央114 M-sw-中央115 M-math-中央115 M-hw-中央115 M-sw-交大114 M-sw-交大115 M-math-交大115 M-hw-交大115"]]
+ ["W2","U4 U5 U6 U7 LA4 DM1 DM2 LA5 CO1 CO4 CO5 OS2"],
+ ["W3","U8 U9 U10 U11 LA6 LA7 DM3 CO7 OS3 OS4 OS5"],
+ ["W4","U12 DM4 DM5 DM6 OS6 OS7 CO6 CO8 OS8 sw-other math-other hw-other"],
+ ["W5","M-sw-中央112 M-math-中央113 M-hw-中央113 M-sw-中央113 M-math-中央114 M-hw-中央114 M-sw-交大113 M-math-交大114 M-hw-交大114"],
+ ["W6","M-sw-中央114 M-sw-中央115 M-math-中央115 M-hw-中央115 M-sw-交大114 M-sw-交大115 M-math-交大115 M-hw-交大115"],
+ ["W7","M-sw-清大108 M-sw-清大109 M-hw-清大108"]]
   .forEach(([w, ids]) => ids.split(" ").forEach(id => WEEK[id] = w));
 const U = {};
 for (const sec of D.sections) for (const g of sec.groups) for (const u of g.units) { u.sec = sec.name; U[u.id] = u; }
