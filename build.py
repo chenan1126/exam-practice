@@ -13,6 +13,9 @@ TAG = re.compile(r"^🏷️ (?:Q(\S+) )?\[概念:: ([^\]]*)\](.*)$")
 SCHOOL_ORDER = {"中央": 0, "交大": 1, "清大": 2}
 # 每單元最多出幾題（單元概念比這多時，每個概念仍保留 1 題）。刷題只用來找弱點，錯的檢討時再加出。
 UNIT_CAP = 12
+# 不常考的概念不出單元題（模考仍保留整份考卷）：主要概念在中央、交大都只出現在 ≤ RARE_MAX_YEARS 個年份。
+# 約等於 cshub 重要度 1（出現年份 < 15%）在兩校都成立。
+RARE_MAX_YEARS = 1
 
 # 每一科：使用哪些考卷資料夾、模考、單元（分組標題, [(單元 id, 名稱, [概念…])]）
 SECTIONS = [
@@ -258,13 +261,15 @@ def fix_images(body, school, subject):
 
 def main():
     folders = {f for s in SECTIONS for f in s["folders"]}
-    qs = []
+    qs, raw = [], []
     for path in sorted(glob.glob(os.path.join(ROOT, "*", "*", "*.md"))):
         if "考點分析" in path:
             continue
         parts = os.path.relpath(path, ROOT).split(os.sep)
         if (parts[0], parts[1]) in folders:
-            qs.extend(merge_shared(scan_file(path)))
+            items = scan_file(path)
+            raw.extend(items)
+            qs.extend(merge_shared(items))
     if os.path.isdir(os.path.join(OUT, "img")):
         shutil.rmtree(os.path.join(OUT, "img"))
     os.makedirs(os.path.join(OUT, "img"))
@@ -279,6 +284,15 @@ def main():
 
     sort_key = lambda q: (SCHOOL_ORDER[q["school"]], 0 if (q["school"] == "中央" and (q["key"] or q["repeat"])) else 1,
                           q["year"], q["line"])
+    years = {}
+    for q in raw:
+        if q["school"] in ("中央", "交大"):
+            years.setdefault(q["concepts"][0], {}).setdefault(q["school"], set()).add(q["year"])
+    main_concepts = {q["concepts"][0] for q in raw}
+    rare = {c for c in main_concepts
+            if all(len(years.get(c, {}).get(k, ())) <= RARE_MAX_YEARS for k in ("中央", "交大"))}
+    print("不常考、不出單元題的概念：", " ".join(sorted(rare)))
+
     sections = []
     for s in SECTIONS:
         pool = [q for q in qs if (q["school"], q["subject"]) in s["folders"]]
@@ -286,6 +300,9 @@ def main():
         # 單元題去掉重複；模考維持整份考卷
         practice, dropped = dedupe([q for q in pool if (q["school"], q["year"]) not in hold], sort_key)
         print(s["name"], "移除重複", len(dropped), "題")
+        n = len(practice)
+        practice = [q for q in practice if q["concepts"][0] not in rare]
+        print(s["name"], "移除不常考", n - len(practice), "題")
         listed = {c for _, units in s["groups"] for _, _, cs in units for c in cs}
         groups = []
         for gname, units in s["groups"]:
